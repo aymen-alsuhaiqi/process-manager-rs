@@ -273,9 +273,14 @@ $toast = [Windows.UI.Notifications.ToastNotification]::new($template)
                             title.replace('"', "\\\"")
                         );
 
-                        let _ = std::process::Command::new("powershell")
-                            .args(["-NoProfile", "-Command", &script])
-                            .output();
+                        let mut cmd = std::process::Command::new("powershell");
+                        cmd.args(["-NoProfile", "-Command", &script]);
+                        #[cfg(windows)]
+                        {
+                            use std::os::windows::process::CommandExt;
+                            cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+                        }
+                        let _ = cmd.output();
                     }
                 }
             }

@@ -1,3 +1,6 @@
+// Prevent opening a console window on Windows release builds
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use process_manager_rs_lib::cli::handle_cli;
 use process_manager_rs_lib::clipboard::ClipboardWatcher;
 use process_manager_rs_lib::credentials::CredentialStore;
@@ -9,13 +12,24 @@ use std::sync::Arc;
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
 
+const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+
 #[link(name = "kernel32")]
 unsafe extern "system" {
     fn GetConsoleWindow() -> HWND;
+    fn AttachConsole(dw_process_id: u32) -> i32;
 }
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+
+    // If invoked with CLI arguments (not GUI), attach to parent terminal so stdout is visible
+    let is_cli_call = args.len() > 1 && !args[1].eq_ignore_ascii_case("gui");
+    if is_cli_call {
+        unsafe {
+            let _ = AttachConsole(ATTACH_PARENT_PROCESS);
+        }
+    }
 
     // Check CLI first
     let pm = Arc::new(ProcessManager::new());
@@ -28,7 +42,7 @@ fn main() {
         return;
     }
 
-    // Hide console window when launching Desktop GUI
+    // Hide console window if running in a debug build or launched with an existing console
     unsafe {
         let hwnd = GetConsoleWindow();
         if !hwnd.is_null() {

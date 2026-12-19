@@ -534,10 +534,14 @@ pub fn read_clipboard_text() -> Option<String> {
 // ==========================================
 
 pub fn is_admin() -> bool {
-    let output = Command::new("net")
-        .args(["session"])
-        .output();
-    if let Ok(out) = output {
+    let mut cmd = Command::new("net");
+    cmd.args(["session"]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    }
+    if let Ok(out) = cmd.output() {
         out.status.success()
     } else {
         false
@@ -593,15 +597,20 @@ pub fn check_single_instance(mutex_name: &str, window_title: &str) -> bool {
             } else {
                 // Mutex held by orphaned zombie
                 let my_pid = GetCurrentProcessId();
-                let _ = Command::new("taskkill")
-                    .args([
-                        "/F",
-                        "/IM",
-                        "process_manager_rs.exe",
-                        "/FI",
-                        &format!("PID ne {}", my_pid),
-                    ])
-                    .output();
+                let mut cmd = Command::new("taskkill");
+                cmd.args([
+                    "/F",
+                    "/IM",
+                    "process_manager_rs.exe",
+                    "/FI",
+                    &format!("PID ne {}", my_pid),
+                ]);
+                #[cfg(windows)]
+                {
+                    use std::os::windows::process::CommandExt;
+                    cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+                }
+                let _ = cmd.output();
                 std::thread::sleep(Duration::from_millis(300));
             }
         }
