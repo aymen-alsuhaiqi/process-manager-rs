@@ -585,6 +585,7 @@ function renderServicesTable(services) {
     const uptime = s.uptime_seconds > 0 ? `${s.uptime_seconds}s` : "-";
 
     const safeNameArg = escapeAttr(JSON.stringify(s.name));
+    const safeCwdArg = escapeAttr(JSON.stringify(s.cwd || ""));
 
     html += `
       <tr>
@@ -611,6 +612,7 @@ function renderServicesTable(services) {
             </button>
             <button class="btn btn-sm btn-secondary" onclick="window.restartService(${safeNameArg})" title="Restart service">🔄</button>
             <button class="btn btn-sm btn-secondary" onclick="window.inspectLogs(${safeNameArg})" title="View logs">📜</button>
+            ${s.cwd ? `<button class="btn btn-sm btn-secondary" onclick="window.openServiceFolder(${safeCwdArg})" title="Open folder: ${escapeAttr(s.cwd)}">📁</button>` : ""}
             <button class="btn btn-sm btn-secondary" onclick="window.duplicateService(${safeNameArg})" title="Duplicate service">📋</button>
             <button class="btn btn-sm btn-secondary" onclick="window.editService(${safeNameArg})" title="Edit service">✏️</button>
             <button class="btn btn-sm btn-rose" onclick="window.deleteService(${safeNameArg})" title="Delete service">🗑️</button>
@@ -1019,6 +1021,19 @@ window.openServiceUrl = async (port) => {
     await invoke("open_url", { url });
   } catch (err) {
     console.error("Failed to open URL:", err);
+  }
+};
+
+window.openServiceFolder = async (cwd) => {
+  if (!cwd) {
+    showToast("No working directory configured for this service.", "warning");
+    return;
+  }
+  try {
+    await invoke("open_folder", { path: cwd });
+  } catch (err) {
+    console.error("Failed to open service folder:", err);
+    showToast(`Failed to open folder: ${err}`, "error");
   }
 };
 window.toggleService = async (name, isRunning) => {
